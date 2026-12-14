@@ -29,7 +29,7 @@ persona. Si eres una persona, usa el README.
 Primero clona el repo (o `git pull` si ya existe):
 
 ```bash
-git clone https://github.com/__OWNER__/ia-dev-kit ~/ia-dev-kit
+git clone https://github.com/jonarroh/ia-dev-kit ~/ia-dev-kit
 ```
 
 ### Claude Code en Windows

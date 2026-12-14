@@ -29,12 +29,12 @@
     { "serverUrl": "http://127.0.0.1:7071/*" }
   ],
   "strictKnownMarketplaces": [
-    { "source": "github", "repo": "__OWNER__/ia-dev-kit" },
+    { "source": "github", "repo": "jonarroh/ia-dev-kit" },
     { "source": "github", "repo": "anthropics/*" }
   ],
   "extraKnownMarketplaces": {
     "ia-dev-kit": {
-      "source": { "source": "github", "repo": "__OWNER__/ia-dev-kit" },
+      "source": { "source": "github", "repo": "jonarroh/ia-dev-kit" },
       "autoUpdate": true
     }
   },

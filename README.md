@@ -13,7 +13,7 @@ lugar de dejarlo en un documento.
 Copia esto en Claude Code, Codex u otro agente:
 
 ```text
-Instala ia-dev-kit en esta máquina: https://github.com/__OWNER__/ia-dev-kit
+Instala ia-dev-kit en esta máquina: https://github.com/jonarroh/ia-dev-kit
 1. Clónalo en ~/ia-dev-kit (o haz git pull si ya existe).
 2. Lee docs/AGENT-INSTALL.md y sigue los pasos que corresponden al agente que eres.
 3. Antes de instalar nada, muéstrame los componentes y pregúntame cuáles quiero,
@@ -28,7 +28,7 @@ Requisitos: [Claude Code](https://code.claude.com). En Windows, Git for Windows 
 pide). Para OpenProject, Node.js 22+.
 
 ```powershell
-git clone https://github.com/__OWNER__/ia-dev-kit
+git clone https://github.com/jonarroh/ia-dev-kit
 cd ia-dev-kit
 powershell -ExecutionPolicy Bypass -File .\install\install.ps1            # Windows
 ./install/install.sh                                                      # macOS / Linux
@@ -40,7 +40,7 @@ Opciones de `install.ps1`: `-Plugins guardrails,client-policy,...` (por defecto 
 Solo los plugins, desde una sesión de Claude Code:
 
 ```text
-/plugin marketplace add __OWNER__/ia-dev-kit
+/plugin marketplace add jonarroh/ia-dev-kit
 /plugin install guardrails@ia-dev-kit
 ```
 
@@ -92,7 +92,7 @@ para Windows (`install.ps1 -WithCkb`).
 
 ## Para TI: imponer la política
 
-Copia [`policy/managed-settings.json`](policy/managed-settings.json) (cambia `__OWNER__`) a:
+Copia [`policy/managed-settings.json`](policy/managed-settings.json) (cambia `jonarroh`) a:
 
 - Windows: `C:\Program Files\ClaudeCode\managed-settings.json`
 - macOS: `/Library/Application Support/ClaudeCode/managed-settings.json`

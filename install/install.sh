@@ -6,7 +6,7 @@
 set -euo pipefail
 
 plugins="guardrails,client-policy,ckb,team"
-source_repo="__OWNER__/ia-dev-kit"
+source_repo="jonarroh/ia-dev-kit"
 skip_permissions=0
 with_ckb=0
 while [ $# -gt 0 ]; do

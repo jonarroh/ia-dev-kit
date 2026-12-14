@@ -11,7 +11,7 @@
 #   3. Opcional: instala ckb (-WithCkb) y el MCP de OpenProject (-WithOpenProject).
 param(
     [string[]]$Plugins = @('guardrails', 'client-policy', 'secrets', 'ckb', 'team'),
-    [string]$Source = '__OWNER__/ia-dev-kit',
+    [string]$Source = 'jonarroh/ia-dev-kit',
     [switch]$SkipPermissions,
     [switch]$WithCkb,
     [switch]$WithOpenProject,
