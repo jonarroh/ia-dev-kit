@@ -1,0 +1,6 @@
+{
+  "name": "team",
+  "author": { "name": "ia-dev-kit" },
+  "version": "0.1.0",
+  "description": "Equipo de agentes para una tarea: el analista planea, una persona aprueba, backend y frontend implementan, el revisor revisa y QA prueba. Modo ligero para el plan Pro, modo completo para Max."
+}

@@ -1,0 +1,16 @@
+# Política de IA del cliente para este repositorio.
+# La llena el gerente del proyecto con Legal antes de empezar. Si el contrato es más estricto que
+# la política interna, manda el contrato.
+
+cliente: Nombre del cliente
+# permitida | condicionada | no-permitida
+ia: condicionada
+contrato: referencia o fecha del contrato o anexo que lo establece
+revisado: 2026-01-01
+responsable: Nombre del gerente del proyecto
+
+# Solo si ia es condicionada. Una condición por línea, en lenguaje claro: el agente las lee tal cual.
+condiciones:
+  - Solo herramientas aprobadas con cláusula de no entrenamiento (Claude Code sobre Bedrock).
+  - No enviar datos personales ni de producción al agente; solo código y datos de prueba.
+  - Todo código generado con IA pasa por PR con revisión humana antes de entregarse.

@@ -1,0 +1,45 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.pfx)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/credentials)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(terraform apply *)",
+      "Bash(terraform destroy *)",
+      "Bash(cdk deploy *)",
+      "Bash(cdk destroy *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(npm install *)",
+      "Bash(dotnet add *)"
+    ]
+  },
+  "allowedMcpServers": [
+    { "serverName": "ckb" },
+    { "serverName": "openproject" },
+    { "serverUrl": "http://127.0.0.1:7071/*" }
+  ],
+  "strictKnownMarketplaces": [
+    { "source": "github", "repo": "__OWNER__/ia-dev-kit" },
+    { "source": "github", "repo": "anthropics/*" }
+  ],
+  "extraKnownMarketplaces": {
+    "ia-dev-kit": {
+      "source": { "source": "github", "repo": "__OWNER__/ia-dev-kit" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "guardrails@ia-dev-kit": true,
+    "client-policy@ia-dev-kit": true
+  }
+}

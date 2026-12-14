@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Abre el equipo en herdr: una tab por rol. Uso: team-herdr [--path DIR] [--prefix X] [--roles a,b]
+here="$(cd "$(dirname "$0")/../herdr" && pwd)"
+[ "${HERDR_ENV:-}" = 1 ] || { echo "team-herdr solo funciona dentro de una pane de herdr." >&2; exit 1; }
+command -v herdr >/dev/null 2>&1 || { echo "No se encontró herdr en el PATH." >&2; exit 1; }
+
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    export MSYS_NO_PATHCONV=1
+    path="$PWD"; prefix=""; roles=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --path) path="$2"; shift 2 ;;
+        --prefix) prefix="$2"; shift 2 ;;
+        --roles) roles="$2"; shift 2 ;;
+        *) echo "uso: team-herdr [--path DIR] [--prefix X] [--roles a,b]" >&2; exit 2 ;;
+      esac
+    done
+    ps=pwsh; command -v pwsh >/dev/null 2>&1 || ps=powershell.exe
+    args=(-NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$here/agent-team.ps1")" -Path "$(cygpath -w "$path")")
+    [ -n "$prefix" ] && args+=(-Prefix "$prefix")
+    [ -n "$roles" ] && args+=(-Roles "$roles")
+    exec "$ps" "${args[@]}"
+    ;;
+  *)
+    exec bash "$here/agent-team.sh" "$@"
+    ;;
+esac

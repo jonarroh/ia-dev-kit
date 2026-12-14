@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ckb": {
+      "command": "ckb",
+      "args": ["mcp", "--agent", "claude-code"]
+    }
+  }
+}

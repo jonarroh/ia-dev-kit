@@ -1,0 +1,6 @@
+{
+  "name": "client-policy",
+  "author": { "name": "ia-dev-kit" },
+  "version": "0.1.0",
+  "description": "Aplica la política de IA del cliente registrada en .ai-policy.yml: la informa al agente y bloquea si el contrato no permite IA."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "ia-dev-kit",
+  "owner": { "name": "ia-dev-kit" },
+  "description": "Configuración compartida para desarrollar con Claude Code bajo una política de IA: barreras, política por cliente, memoria de proyecto y equipo de agentes.",
+  "plugins": [
+    {
+      "name": "guardrails",
+      "source": "./plugins/guardrails",
+      "description": "Bloquea leer secretos, push forzado o directo a ramas principales y borrados masivos."
+    },
+    {
+      "name": "client-policy",
+      "source": "./plugins/client-policy",
+      "description": "Lee .ai-policy.yml del repo: informa las condiciones del cliente y bloquea la sesión si el contrato no permite IA."
+    },
+    {
+      "name": "secrets",
+      "source": "./plugins/secrets",
+      "description": "Credenciales capturadas con un diálogo nativo y guardadas en el Administrador de credenciales de Windows; el agente las usa sin verlas."
+    },
+    {
+      "name": "ckb",
+      "source": "./plugins/ckb",
+      "description": "Conecta ckb, la base de conocimiento del proyecto: contexto al iniciar y captura al cerrar. Requiere el binario ckb."
+    },
+    {
+      "name": "team",
+      "source": "./plugins/team",
+      "description": "Equipo de agentes (analista, backend, frontend, revisor, qa) con modo ligero para el plan Pro y modo completo para Max."
+    }
+  ]
+}

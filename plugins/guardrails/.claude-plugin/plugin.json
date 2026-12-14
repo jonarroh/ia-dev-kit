@@ -1,0 +1,6 @@
+{
+  "name": "guardrails",
+  "author": { "name": "ia-dev-kit" },
+  "version": "0.1.0",
+  "description": "Barreras para comandos y archivos sensibles. Complementa las reglas de permisos de policy/; no las reemplaza."
+}

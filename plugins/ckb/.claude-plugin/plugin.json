@@ -1,0 +1,6 @@
+{
+  "name": "ckb",
+  "author": { "name": "ia-dev-kit" },
+  "version": "0.1.0",
+  "description": "ckb, la base de conocimiento del proyecto: decisiones y su porqué, trampas que ya costaron tiempo. Contexto al iniciar y captura al cerrar. Requiere el binario ckb en el PATH."
+}

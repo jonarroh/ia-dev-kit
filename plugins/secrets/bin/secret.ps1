@@ -1,0 +1,252 @@
+﻿<#
+  secret: credenciales en el Administrador de credenciales de Windows, capturadas con un diálogo nativo.
+
+  El valor nunca pasa por la línea de comandos, ni por el chat, ni por la salida que ve el agente.
+
+  Uso:
+    secret set <nombre> [--prompt "texto"] [--force]   abre un diálogo y guarda el valor
+    secret has <nombre>                              código 0 si existe, 1 si no
+    secret list                                      nombres guardados (sin valores)
+    secret remove <nombre>                           borra la credencial
+    secret run VAR=nombre [VAR2=nombre2 ...] -- <comando> [args]
+                                                     ejecuta el comando con los secretos como
+                                                     variables de entorno solo para ese proceso
+
+  Los nombres se guardan como credenciales genéricas con el prefijo "ia-dev-kit:".
+  No hay comando "get": leer el valor solo es posible dentro de "run".
+#>
+# Sin bloque param: los argumentos de "run" se pasan tal cual al comando hijo.
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$all = @($args | ForEach-Object { [string]$_ })
+$Command = if ($all.Count -gt 0) { $all[0].ToLowerInvariant() } else { 'help' }
+$Rest = @(); $Prompt = $null; $Force = $false
+if ($all.Count -gt 1) { $tail = $all[1..($all.Count - 1)] } else { $tail = @() }
+if ($Command -eq 'run') { $Rest = $tail }
+else {
+    for ($i = 0; $i -lt $tail.Count; $i++) {
+        switch -Regex ($tail[$i]) {
+            '^--?prompt$' { $i++; if ($i -lt $tail.Count) { $Prompt = $tail[$i] } }
+            '^--?force$' { $Force = $true }
+            default { $Rest += $tail[$i] }
+        }
+    }
+}
+if ($Command -notin 'set', 'has', 'list', 'remove', 'run', 'help') { [Console]::Error.WriteLine("Comando desconocido: $Command"); exit 1 }
+$Prefix = 'ia-dev-kit:'
+
+if (-not $IsWindows -and $PSVersionTable.PSEdition -eq 'Core') {
+    [Console]::Error.WriteLine('secret solo funciona en Windows (usa el Administrador de credenciales).')
+    exit 1
+}
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Collections.Generic;
+
+public static class IaDevKitCred {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct CREDENTIAL {
+        public int Flags; public int Type; public string TargetName; public string Comment;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        public int CredentialBlobSize; public IntPtr CredentialBlob; public int Persist;
+        public int AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName;
+    }
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CredWriteW(ref CREDENTIAL cred, int flags);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CredReadW(string target, int type, int flags, out IntPtr cred);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CredDeleteW(string target, int type, int flags);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CredEnumerateW(string filter, int flags, out int count, out IntPtr creds);
+    [DllImport("advapi32.dll")]
+    static extern void CredFree(IntPtr buffer);
+
+    const int GENERIC = 1, PERSIST_LOCAL_MACHINE = 2;
+
+    public static void Write(string target, string user, char[] secret) {
+        byte[] blob = Encoding.Unicode.GetBytes(secret);
+        IntPtr p = Marshal.AllocHGlobal(blob.Length);
+        try {
+            Marshal.Copy(blob, 0, p, blob.Length);
+            var c = new CREDENTIAL { Type = GENERIC, TargetName = target, UserName = user,
+                CredentialBlobSize = blob.Length, CredentialBlob = p, Persist = PERSIST_LOCAL_MACHINE };
+            if (!CredWriteW(ref c, 0)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        } finally {
+            for (int i = 0; i < blob.Length; i++) Marshal.WriteByte(p, i, 0);
+            Marshal.FreeHGlobal(p);
+            Array.Clear(blob, 0, blob.Length);
+        }
+    }
+    public static string Read(string target) {
+        IntPtr p;
+        if (!CredReadW(target, GENERIC, 0, out p)) return null;
+        try {
+            var c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL));
+            return c.CredentialBlobSize == 0 ? "" : Marshal.PtrToStringUni(c.CredentialBlob, c.CredentialBlobSize / 2);
+        } finally { CredFree(p); }
+    }
+    public static bool Exists(string target) {
+        IntPtr p;
+        if (!CredReadW(target, GENERIC, 0, out p)) return false;
+        CredFree(p); return true;
+    }
+    public static bool Delete(string target) { return CredDeleteW(target, GENERIC, 0); }
+    public static string[] List(string prefix) {
+        int n; IntPtr arr; var names = new List<string>();
+        if (!CredEnumerateW(prefix + "*", 0, out n, out arr)) return names.ToArray();
+        try {
+            for (int i = 0; i < n; i++) {
+                var c = (CREDENTIAL)Marshal.PtrToStructure(Marshal.ReadIntPtr(arr, i * IntPtr.Size), typeof(CREDENTIAL));
+                names.Add(c.TargetName.Substring(prefix.Length));
+            }
+        } finally { CredFree(arr); }
+        return names.ToArray();
+    }
+}
+'@
+
+# Escapa un argumento según las reglas de CommandLineToArgvW (las que usan casi todos los programas).
+function ConvertTo-WinArg([string]$a) {
+    if ($a.Length -gt 0 -and $a -notmatch '[\s"]') { return $a }
+    $sb = New-Object System.Text.StringBuilder; [void]$sb.Append('"'); $bs = 0
+    foreach ($ch in $a.ToCharArray()) {
+        if ($ch -eq '\') { $bs++; continue }
+        if ($ch -eq '"') { [void]$sb.Append('\' * ($bs * 2 + 1)); [void]$sb.Append('"') }
+        else { if ($bs) { [void]$sb.Append('\' * $bs) }; [void]$sb.Append($ch) }
+        $bs = 0
+    }
+    if ($bs) { [void]$sb.Append('\' * ($bs * 2)) }
+    [void]$sb.Append('"'); return $sb.ToString()
+}
+
+function Assert-Name([string]$Name) {
+    if (-not $Name -or $Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$') {
+        throw "Nombre inválido: usa letras, números, punto, guion o guion bajo (ej. openproject-token)."
+    }
+}
+
+function Show-SecretDialog([string]$Name, [string]$Text) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    [System.Windows.Forms.Application]::EnableVisualStyles()
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'ia-dev-kit · Credencial'
+    $form.StartPosition = 'CenterScreen'
+    $form.FormBorderStyle = 'FixedDialog'
+    $form.MaximizeBox = $false; $form.MinimizeBox = $false
+    $form.TopMost = $true; $form.ShowInTaskbar = $true
+    $form.ClientSize = New-Object System.Drawing.Size(440, 190)
+    $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+
+    $title = New-Object System.Windows.Forms.Label
+    $title.Text = $Name; $title.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
+    $title.AutoSize = $true; $title.Location = New-Object System.Drawing.Point(16, 14)
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = $Text; $label.Location = New-Object System.Drawing.Point(16, 42)
+    $label.Size = New-Object System.Drawing.Size(408, 40)
+
+    $box = New-Object System.Windows.Forms.TextBox
+    $box.UseSystemPasswordChar = $true
+    $box.Location = New-Object System.Drawing.Point(16, 88); $box.Size = New-Object System.Drawing.Size(408, 28)
+
+    $note = New-Object System.Windows.Forms.Label
+    $note.Text = 'Se guarda en el Administrador de credenciales de Windows. El agente no ve el valor.'
+    $note.ForeColor = [System.Drawing.Color]::DimGray; $note.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
+    $note.Location = New-Object System.Drawing.Point(16, 120); $note.Size = New-Object System.Drawing.Size(408, 20)
+
+    $ok = New-Object System.Windows.Forms.Button
+    $ok.Text = 'Guardar'; $ok.DialogResult = 'OK'; $ok.Location = New-Object System.Drawing.Point(244, 148); $ok.Size = New-Object System.Drawing.Size(88, 30)
+    $cancel = New-Object System.Windows.Forms.Button
+    $cancel.Text = 'Cancelar'; $cancel.DialogResult = 'Cancel'; $cancel.Location = New-Object System.Drawing.Point(336, 148); $cancel.Size = New-Object System.Drawing.Size(88, 30)
+
+    $form.Controls.AddRange(@($title, $label, $box, $note, $ok, $cancel))
+    $form.AcceptButton = $ok; $form.CancelButton = $cancel
+    $form.Add_Shown({ $form.Activate(); $box.Focus() })
+    try {
+        if ($form.ShowDialog() -ne 'OK' -or $box.TextLength -eq 0) { return $null }
+        return $box.Text.ToCharArray()
+    } finally { $box.Text = ''; $form.Dispose() }
+}
+
+try {
+    switch ($Command) {
+        'set' {
+            $name = $Rest | Select-Object -First 1; Assert-Name $name
+            $target = $Prefix + $name
+            if ([IaDevKitCred]::Exists($target) -and -not $Force) {
+                Write-Output "Ya existe '$name'. Usa --force para reemplazarla."
+                exit 0
+            }
+            # Un solo diálogo a la vez para este usuario: si otro agente ya está pidiendo una
+            # credencial, se espera a que termine en vez de abrir una segunda ventana.
+            $mutex = New-Object System.Threading.Mutex($false, 'Local\ia-dev-kit-secret-dialog')
+            $owned = $false
+            try {
+                try { $owned = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
+                if (-not $owned) {
+                    [Console]::Error.WriteLine('Ya hay un diálogo de credenciales abierto; esperando a que se cierre...')
+                    try { $owned = $mutex.WaitOne([TimeSpan]::FromMinutes(10)) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
+                    if (-not $owned) { [Console]::Error.WriteLine('Se agotó la espera del otro diálogo.'); exit 4 }
+                    # Mientras esperábamos, la otra solicitud pudo haber guardado justo esta credencial.
+                    if ([IaDevKitCred]::Exists($target) -and -not $Force) {
+                        Write-Output "Ya existe '$name' (la guardó otra solicitud)."
+                        exit 0
+                    }
+                }
+                $text = if ($Prompt) { $Prompt } else { "Escribe el valor de '$name'. No lo pegues en el chat." }
+                $chars = Show-SecretDialog $name $text
+                if (-not $chars) { [Console]::Error.WriteLine('Cancelado: no se guardó nada.'); exit 3 }
+                try { [IaDevKitCred]::Write($target, $env:USERNAME, $chars) } finally { [Array]::Clear($chars, 0, $chars.Length) }
+                Write-Output "Guardada '$name' en el Administrador de credenciales."
+            } finally {
+                if ($owned) { $mutex.ReleaseMutex() }
+                $mutex.Dispose()
+            }
+        }
+        'has' {
+            $name = $Rest | Select-Object -First 1; Assert-Name $name
+            if ([IaDevKitCred]::Exists($Prefix + $name)) { Write-Output 'sí'; exit 0 } else { Write-Output 'no'; exit 1 }
+        }
+        'list' { [IaDevKitCred]::List($Prefix) | Sort-Object }
+        'remove' {
+            $name = $Rest | Select-Object -First 1; Assert-Name $name
+            if ([IaDevKitCred]::Delete($Prefix + $name)) { Write-Output "Borrada '$name'." } else { Write-Output "No existía '$name'."; exit 1 }
+        }
+        'run' {
+            $sep = [Array]::IndexOf($Rest, '--')
+            if ($sep -lt 1 -or $sep -eq $Rest.Count - 1) { throw 'Uso: secret run VAR=nombre [...] -- <comando> [args]' }
+            $maps = $Rest[0..($sep - 1)]
+            $cmd = $Rest[($sep + 1)..($Rest.Count - 1)]
+            $set = @()
+            try {
+                foreach ($m in $maps) {
+                    if ($m -notmatch '^([A-Za-z_][A-Za-z0-9_]*)=(.+)$') { throw "Asignación inválida: $m (usa VAR=nombre)" }
+                    $var = $Matches[1]; $name = $Matches[2]; Assert-Name $name
+                    $value = [IaDevKitCred]::Read($Prefix + $name)
+                    if ($null -eq $value) { throw "No existe la credencial '$name'. Guárdala con: secret set $name" }
+                    Set-Item -Path "Env:$var" -Value $value; $set += $var
+                }
+                $exe = $cmd[0]
+                $resolved = Get-Command $exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                if (-not $resolved) { throw "No se encontró el comando: $exe" }
+                $psi = New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName = $resolved.Source
+                $psi.UseShellExecute = $false
+                $rest2 = @(); if ($cmd.Count -gt 1) { $rest2 = $cmd[1..($cmd.Count - 1)] }
+                $psi.Arguments = (@($rest2 | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+                $proc = [System.Diagnostics.Process]::Start($psi)
+                $proc.WaitForExit()
+                $code = $proc.ExitCode
+            } finally { foreach ($v in $set) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue } }
+            exit $code
+        }
+        default { Get-Help $PSCommandPath -Full | Out-String | Write-Output }
+    }
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
