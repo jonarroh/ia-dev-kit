@@ -12,11 +12,17 @@ El comando `secret` (lo trae este plugin y queda en el PATH de la terminal) guar
 **Administrador de credenciales de Windows**. Los nombres van en kebab-case, por ejemplo
 `openproject-token` o `cliente-x-db`.
 
-## Pedir una credencial
+## Pedir credenciales
+
+Pide **todas las que necesita la tarea en una sola llamada**: se abre un solo diálogo con un campo
+por cada una que falte (las que ya existen se omiten solas). Cada nombre puede llevar una etiqueta
+legible con `nombre=Etiqueta`.
 
 ```bash
-secret has openproject-token || secret set openproject-token --prompt "Token API de OpenProject (Mi cuenta → Tokens de acceso)"
+secret set openproject-token="Token API de OpenProject" db-password="Contraseña de la base de datos"
 ```
+
+Se guardan todas o ninguna.
 
 `set` abre un diálogo encima de la terminal con un campo enmascarado. Avísale a la persona en una
 línea que se abrió una ventana para capturar el valor. Si sale con código 3, la persona canceló:

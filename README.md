@@ -50,7 +50,7 @@ Solo los plugins, desde una sesión de Claude Code:
 |---|---|---|
 | [`guardrails`](plugins/guardrails) | Hook que bloquea leer `.env` y llaves, push forzado o directo a `main`/`develop`, borrados masivos, `terraform apply`/`cdk deploy` y leer credenciales guardadas | Mínimo privilegio · aprobación humana en acciones de riesgo |
 | [`client-policy`](plugins/client-policy) | Lee `.ai-policy.yml`: si el contrato no permite IA bloquea la sesión; si tiene condiciones, se las dice al agente | Política de IA por cliente · el contrato manda |
-| [`secrets`](plugins/secrets) | `secret set` abre un diálogo nativo y guarda en el Administrador de credenciales de Windows; `secret run` las pasa a un proceso sin que el agente las vea. Un solo diálogo a la vez | Sin secretos en el chat, el repo ni la config |
+| [`secrets`](plugins/secrets) | `secret set` abre un diálogo nativo y guarda en el Administrador de credenciales de Windows; `secret run` las pasa a un proceso sin que el agente las vea. Varias credenciales en un solo diálogo, y nunca dos diálogos a la vez | Sin secretos en el chat, el repo ni la config |
 | [`ckb`](plugins/ckb) | Conecta [ckb](#ckb): contexto del proyecto al iniciar y captura al cerrar | Trazabilidad · aprendizajes compartidos |
 | [`team`](plugins/team) | `/team`: el analista planea, una persona aprueba, se implementa, un revisor independiente revisa y QA prueba | Aprobación del plan · revisión por alguien que no lo construyó |
 | [`policy/`](policy) | Permisos base para cada dev y `managed-settings.json` para que TI los imponga | Política administrada que el usuario no puede desactivar |
@@ -71,7 +71,7 @@ En los tres, **nada se implementa sin que apruebes el plan** y nadie hace commit
 ### `secret`
 
 ```bash
-secret set openproject-token --prompt "Token API de OpenProject"   # abre el diálogo
+secret set openproject-token="Token de OpenProject" db-password="Contraseña BD"   # un solo diálogo para las dos
 secret run OPENPROJECT_API_KEY=openproject-token -- node server.mjs  # lo usa sin mostrarlo
 secret list                                                          # solo nombres
 ```

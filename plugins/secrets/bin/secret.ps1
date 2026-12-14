@@ -4,7 +4,9 @@
   El valor nunca pasa por la línea de comandos, ni por el chat, ni por la salida que ve el agente.
 
   Uso:
-    secret set <nombre> [--prompt "texto"] [--force]   abre un diálogo y guarda el valor
+    secret set <nombre>[=Etiqueta] [<nombre2>[=Etiqueta2] ...] [--prompt "texto"] [--force]
+                                                     un solo diálogo con un campo por cada credencial
+                                                     que falte; se guardan todas o ninguna
     secret has <nombre>                              código 0 si existe, 1 si no
     secret list                                      nombres guardados (sin valores)
     secret remove <nombre>                           borra la credencial
@@ -129,58 +131,94 @@ function Assert-Name([string]$Name) {
     }
 }
 
-function Show-SecretDialog([string]$Name, [string]$Text) {
+# Un solo diálogo con un campo enmascarado por credencial. $Items: objetos con Name y Label.
+# Devuelve un diccionario nombre -> char[] o $null si se canceló. Guardar exige llenar todos.
+function Show-SecretsDialog([object[]]$Items, [string]$Text) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     [System.Windows.Forms.Application]::EnableVisualStyles()
+    $width = 460; $pad = 16; $inner = $width - 2 * $pad
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'ia-dev-kit · Credencial'
-    $form.StartPosition = 'CenterScreen'
-    $form.FormBorderStyle = 'FixedDialog'
+    $form.Text = if ($Items.Count -eq 1) { 'ia-dev-kit · Credencial' } else { "ia-dev-kit · $($Items.Count) credenciales" }
+    $form.StartPosition = 'CenterScreen'; $form.FormBorderStyle = 'FixedDialog'
     $form.MaximizeBox = $false; $form.MinimizeBox = $false
     $form.TopMost = $true; $form.ShowInTaskbar = $true
-    $form.ClientSize = New-Object System.Drawing.Size(440, 190)
     $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 
-    $title = New-Object System.Windows.Forms.Label
-    $title.Text = $Name; $title.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
-    $title.AutoSize = $true; $title.Location = New-Object System.Drawing.Point(16, 14)
+    $header = New-Object System.Windows.Forms.Label
+    $header.Text = $Text; $header.Location = New-Object System.Drawing.Point($pad, 14)
+    $header.Size = New-Object System.Drawing.Size($inner, 40)
+    $form.Controls.Add($header)
 
-    $label = New-Object System.Windows.Forms.Label
-    $label.Text = $Text; $label.Location = New-Object System.Drawing.Point(16, 42)
-    $label.Size = New-Object System.Drawing.Size(408, 40)
-
-    $box = New-Object System.Windows.Forms.TextBox
-    $box.UseSystemPasswordChar = $true
-    $box.Location = New-Object System.Drawing.Point(16, 88); $box.Size = New-Object System.Drawing.Size(408, 28)
+    $y = 60; $boxes = [ordered]@{}
+    foreach ($item in $Items) {
+        $label = New-Object System.Windows.Forms.Label
+        $label.Text = if ($item.Label) { "$($item.Label)  ($($item.Name))" } else { $item.Name }
+        $label.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+        $label.Location = New-Object System.Drawing.Point($pad, $y); $label.Size = New-Object System.Drawing.Size($inner, 20)
+        $box = New-Object System.Windows.Forms.TextBox
+        $box.UseSystemPasswordChar = $true
+        $box.Location = New-Object System.Drawing.Point($pad, ($y + 22)); $box.Size = New-Object System.Drawing.Size($inner, 28)
+        $form.Controls.AddRange(@($label, $box))
+        $boxes[$item.Name] = $box
+        $y += 60
+    }
 
     $note = New-Object System.Windows.Forms.Label
-    $note.Text = 'Se guarda en el Administrador de credenciales de Windows. El agente no ve el valor.'
+    $note.Text = 'Se guardan en el Administrador de credenciales de Windows. El agente no ve los valores.'
     $note.ForeColor = [System.Drawing.Color]::DimGray; $note.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
-    $note.Location = New-Object System.Drawing.Point(16, 120); $note.Size = New-Object System.Drawing.Size(408, 20)
+    $note.Location = New-Object System.Drawing.Point($pad, $y); $note.Size = New-Object System.Drawing.Size($inner, 34)
 
     $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = 'Guardar'; $ok.DialogResult = 'OK'; $ok.Location = New-Object System.Drawing.Point(244, 148); $ok.Size = New-Object System.Drawing.Size(88, 30)
+    $ok.Text = 'Guardar'; $ok.DialogResult = 'OK'
+    $ok.Location = New-Object System.Drawing.Point(($width - $pad - 184), ($y + 40)); $ok.Size = New-Object System.Drawing.Size(88, 30)
     $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = 'Cancelar'; $cancel.DialogResult = 'Cancel'; $cancel.Location = New-Object System.Drawing.Point(336, 148); $cancel.Size = New-Object System.Drawing.Size(88, 30)
-
-    $form.Controls.AddRange(@($title, $label, $box, $note, $ok, $cancel))
+    $cancel.Text = 'Cancelar'; $cancel.DialogResult = 'Cancel'
+    $cancel.Location = New-Object System.Drawing.Point(($width - $pad - 88), ($y + 40)); $cancel.Size = New-Object System.Drawing.Size(88, 30)
+    $form.Controls.AddRange(@($note, $ok, $cancel))
+    $form.ClientSize = New-Object System.Drawing.Size($width, ($y + 84))
     $form.AcceptButton = $ok; $form.CancelButton = $cancel
-    $form.Add_Shown({ $form.Activate(); $box.Focus() })
+
+    $first = @($boxes.Values)[0]
+    $form.Add_Shown({ $form.Activate(); $first.Focus() })
+    # Guardar con algún campo vacío no cierra: se marca el campo y se queda abierto.
+    $form.Add_FormClosing({
+        param($s, $e)
+        if ($form.DialogResult -ne 'OK') { return }
+        $empty = @($boxes.Values | Where-Object { $_.TextLength -eq 0 })
+        if ($empty) {
+            $e.Cancel = $true; $form.DialogResult = 'None'
+            $note.Text = 'Llena todos los campos, o cancela para no guardar ninguno.'
+            $note.ForeColor = [System.Drawing.Color]::Firebrick
+            $empty[0].Focus()
+        }
+    })
     try {
-        if ($form.ShowDialog() -ne 'OK' -or $box.TextLength -eq 0) { return $null }
-        return $box.Text.ToCharArray()
-    } finally { $box.Text = ''; $form.Dispose() }
+        if ($form.ShowDialog() -ne 'OK') { return $null }
+        $result = [ordered]@{}
+        foreach ($k in $boxes.Keys) { $result[$k] = $boxes[$k].Text.ToCharArray() }
+        return $result
+    } finally {
+        foreach ($b in $boxes.Values) { $b.Text = '' }
+        $form.Dispose()
+    }
 }
 
 try {
     switch ($Command) {
         'set' {
-            $name = $Rest | Select-Object -First 1; Assert-Name $name
-            $target = $Prefix + $name
-            if ([IaDevKitCred]::Exists($target) -and -not $Force) {
-                Write-Output "Ya existe '$name'. Usa --force para reemplazarla."
-                exit 0
+            # Uno o varios: nombre o nombre=Etiqueta legible. Un solo diálogo para todos los que falten.
+            if (-not $Rest) { throw 'Uso: secret set <nombre>[=Etiqueta] [<nombre2>[=Etiqueta2] ...] [--prompt "texto"] [--force]' }
+            $items = @(); $seen = @{}
+            foreach ($spec in $Rest) {
+                $n, $lbl = $spec -split '=', 2
+                Assert-Name $n
+                if ($seen[$n]) { continue }; $seen[$n] = $true
+                $items += [pscustomobject]@{ Name = $n; Label = $lbl }
             }
+            $pending = { @($items | Where-Object { $Force -or -not [IaDevKitCred]::Exists($Prefix + $_.Name) }) }
+            $missing = & $pending
+            foreach ($it in $items) { if ($missing.Name -notcontains $it.Name) { Write-Output "Ya existe '$($it.Name)'. Usa --force para reemplazarla." } }
+            if (-not $missing) { exit 0 }
             # Un solo diálogo a la vez para este usuario: si otro agente ya está pidiendo una
             # credencial, se espera a que termine en vez de abrir una segunda ventana.
             $mutex = New-Object System.Threading.Mutex($false, 'Local\ia-dev-kit-secret-dialog')
@@ -191,17 +229,32 @@ try {
                     [Console]::Error.WriteLine('Ya hay un diálogo de credenciales abierto; esperando a que se cierre...')
                     try { $owned = $mutex.WaitOne([TimeSpan]::FromMinutes(10)) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
                     if (-not $owned) { [Console]::Error.WriteLine('Se agotó la espera del otro diálogo.'); exit 4 }
-                    # Mientras esperábamos, la otra solicitud pudo haber guardado justo esta credencial.
-                    if ([IaDevKitCred]::Exists($target) -and -not $Force) {
-                        Write-Output "Ya existe '$name' (la guardó otra solicitud)."
-                        exit 0
+                    # Mientras esperábamos, otra solicitud pudo haber guardado algunas de estas.
+                    if (-not $Force) {
+                        $missing = & $pending
+                        if (-not $missing) { Write-Output 'Ya existen todas (las guardó otra solicitud).'; exit 0 }
                     }
                 }
-                $text = if ($Prompt) { $Prompt } else { "Escribe el valor de '$name'. No lo pegues en el chat." }
-                $chars = Show-SecretDialog $name $text
-                if (-not $chars) { [Console]::Error.WriteLine('Cancelado: no se guardó nada.'); exit 3 }
-                try { [IaDevKitCred]::Write($target, $env:USERNAME, $chars) } finally { [Array]::Clear($chars, 0, $chars.Length) }
-                Write-Output "Guardada '$name' en el Administrador de credenciales."
+                $text = if ($Prompt) { $Prompt }
+                        elseif ($missing.Count -eq 1) { "Escribe el valor de '$($missing[0].Name)'. No lo pegues en el chat." }
+                        else { "Escribe los valores de estas $($missing.Count) credenciales. No los pegues en el chat." }
+                $values = Show-SecretsDialog $missing $text
+                if (-not $values) { [Console]::Error.WriteLine('Cancelado: no se guardó nada.'); exit 3 }
+                # Todas o ninguna: si una escritura falla, se deshacen las de esta llamada que eran nuevas.
+                $written = @()
+                try {
+                    foreach ($n in $values.Keys) {
+                        $existed = [IaDevKitCred]::Exists($Prefix + $n)
+                        [IaDevKitCred]::Write($Prefix + $n, $env:USERNAME, $values[$n])
+                        if (-not $existed) { $written += $n }
+                    }
+                } catch {
+                    foreach ($n in $written) { [void][IaDevKitCred]::Delete($Prefix + $n) }
+                    throw "No se pudo guardar; no quedó ninguna credencial nueva. $($_.Exception.Message)"
+                } finally {
+                    foreach ($c in $values.Values) { [Array]::Clear($c, 0, $c.Length) }
+                }
+                foreach ($n in $values.Keys) { Write-Output "Guardada '$n' en el Administrador de credenciales." }
             } finally {
                 if ($owned) { $mutex.ReleaseMutex() }
                 $mutex.Dispose()
