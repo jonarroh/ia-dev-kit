@@ -98,6 +98,8 @@ ALCANCE (para que sea rápido)
   "periodo_dias": 90,
   "sesiones_analizadas": 100,
   "rol": null,
+  "plan": null,
+  "deseo_ia": null,
   "herramientas": [
     { "nombre": "claude-code", "sesiones": 0, "dias_activos": 0, "ultimo_uso": "AAAA-MM-DD",
       "mensajes_persona": 0, "proyectos": 0, "modelos": [], "modo_permisos": "supervisado" }
@@ -105,6 +107,7 @@ ALCANCE (para que sea rápido)
   "modelos": [
     { "modelo": "claude-opus-5-5", "herramienta": "claude-code", "porcentaje_respuestas": 0,
       "sesiones": 0, "usos_principales": [], "escalados": 0, "correcciones_por_sesion": 0,
+      "correcciones_por_100_mensajes": 0,
       "ciclos_de_error": 0, "sesiones_abandonadas": 0 }
   ],
   "modelo_corto": { "hay_evidencia": false, "modelo": null, "en_que_tareas": [], "explicacion": "" },
@@ -122,6 +125,8 @@ ALCANCE (para que sea rápido)
 }
    - "mcp": solo nombres de servidores genéricos (github, openproject, ckb); si un nombre revela un
      cliente, pon "privado".
+   - "correcciones_por_100_mensajes": correcciones de la persona por cada 100 mensajes suyos con ese
+     modelo. Es la medida para comparar: por sesión engaña, porque las sesiones largas acumulan más.
    - "modelo_corto": true solo si un modelo tiene claramente más escalados, correcciones o ciclos
      que los demás en el mismo tipo de tarea. Di en qué tareas y por qué, en una o dos frases.
    - "fricciones": una por elemento, con el formato "Categoría corta: detalle" (ej. "Límite de uso:
@@ -132,8 +137,10 @@ ALCANCE (para que sea rápido)
 7. Al final pregúntame solo esto y actualiza el archivo con mis respuestas:
    a) ¿Cuál es tu rol? (desarrollo, qa, analisis-negocio, pm, ux, arquitectura, devops, datos,
       seguridad, preventa, administracion, direccion, otro)
-   b) En una línea: ¿qué te gustaría hacer con IA que hoy no puedes?
-   Luego muéstrame el JSON completo y dime la ruta del archivo. No lo envíes a ningún lado.
+   b) ¿Qué plan o cuenta usas en cada herramienta? (ej. "claude-pro-20", "claude-max-100",
+      "claude-max-200", "kiro-pro", "kiro-power", "empresa", "no-se")
+   c) En una línea: ¿qué te gustaría hacer con IA que hoy no puedes?
+   Guarda a) en "rol", b) en "plan" y c) en "deseo_ia". Luego muéstrame el JSON completo y dime la ruta del archivo. No lo envíes a ningún lado.
 ````
 
 ## Notas
