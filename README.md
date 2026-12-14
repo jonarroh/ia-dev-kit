@@ -90,6 +90,15 @@ ckb guarda decisiones con su porqué y trampas que ya costaron
 tiempo, para que las encuentre la siguiente sesión o la siguiente persona. El instalador público es
 para Windows (`install.ps1 -WithCkb`).
 
+## Encuesta de uso de IA
+
+En lugar de un formulario, un prompt: cada persona lo pega en su agente (Claude Code, Codex, Kiro…)
+y este lee **en local** sus sesiones pasadas y llena un reporte JSON con herramientas, usos,
+metodología, modelos (y si alguno se queda corto), nivel de adopción y fricciones. Nada se envía
+solo: la persona revisa el archivo antes de compartirlo. El prompt está en
+[`docs/encuesta-uso-ia.md`](docs/encuesta-uso-ia.md) y los reportes se consolidan con
+`tools/encuesta/consolidar.ps1 -Carpeta <carpeta con los .json>`.
+
 ## Para TI: imponer la política
 
 Copia [`policy/managed-settings.json`](policy/managed-settings.json) (cambia `jonarroh`) a:
